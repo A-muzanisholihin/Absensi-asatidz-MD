@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Absensi Guru - Google Sheets Sync</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .tab-btn.active {
+            background-color: #ffffff;
+            color: #15803d;
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="h-full text-slate-800 flex flex-col antialiased selection:bg-brand-500 selection:text-white">
+
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16 gap-4">
+                <!-- App Logo & Brand -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center text-white font-bold text-xl shadow-md shadow-brand-200">
+                        <i class="fa-solid fa-clipboard-user"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-extrabold text-slate-800 text-lg leading-tight">AbsensiGuru<span class="text-brand-600">.id</span></h1>
+                            <span class="bg-brand-50 text-brand-700 text-[10px] font-bold px-2 py-0.5 rounded-full border border-brand-200 uppercase tracking-wide">Single Admin</span>
+                        </div>
+                        <p class="text-xs text-slate-500">Pengelola Absensi Guru Sekolah & Sync Spreadsheet</p>
+                    </div>
+                </div>
+
+                <!-- Clock & Sheets Connection Status -->
+                <div class="flex items-center gap-3">
+                    <div class="hidden sm:flex flex-col text-right pr-3 border-r border-slate-200">
+                        <span id="live-clock" class="text-sm font-semibold text-slate-800">00:00:00 WIB</span>
+                        <span id="live-date" class="text-xs text-slate-500">Senin, 1 Jan 2026</span>
+                    </div>
+
+                    <!-- Connection Status Pill -->
+                    <button onclick="switchTab('settings')" id="sync-status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition cursor-pointer" title="Klik untuk pengaturan Google Sheets">
+                        <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                        <span id="sync-status-text">Sheets: Belum Terhubung</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs Bar -->
+        <div class="bg-slate-100/80 border-t border-slate-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <nav class="flex space-x-1 overflow-x-auto py-2 custom-scrollbar text-sm font-medium">
+                    <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn active flex items-center gap-2 px-3.5 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+                        <i class="fa-solid fa-chart-pie text-brand-600"></i>
+                        <span>Dashboard</span>
+                    </button>
+                    <button onclick="switchTab('attendance')" id="tab-attendance" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+                        <i class="fa-solid fa-calendar-check text-brand-600"></i>
+                        <span>Input Absensi</span>
+                    </button>
+                    <button onclick="switchTab('rekap')" id="tab-rekap" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+                        <i class="fa-solid fa-file-invoice text-brand-600"></i>
+                        <span>Rekap & Riwayat</span>
+                    </button>
+                    <button onclick="switchTab('teachers')" id="tab-teachers" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+                        <i class="fa-solid fa-user-graduate text-brand-600"></i>
+                        <span>Data Guru</span>
+                    </button>
+                    <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+                        <i class="fa-solid fa-file-spreadsheet text-emerald-600"></i>
+                        <span>Google Sheets Setup</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- Toast Notifications -->
+        <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none"></div>
+
+        <!-- TAB 1: DASHBOARD -->
+        <section id="sec-dashboard" class="tab-content space-y-6">
+            <!-- Header Summary Card -->
+            <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">Ringkasan Kehadiran Hari Ini</h2>
+                    <p class="text-slate-500 text-sm" id="dash-date-display">Mencari tanggal...</p>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button onclick="switchTab('attendance')" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold shadow-xs flex items-center gap-2 transition active:scale-95">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Input Absensi Hari Ini</span>
+                    </button>
+                    <button onclick="syncPendingToSheets()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium border border-slate-300 flex items-center gap-2 transition active:scale-95" title="Kirim data lokal yang belum ter-sync ke Sheets">
+                        <i class="fa-solid fa-rotate text-brand-600"></i>
+                        <span>Sync Manual</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <!-- Total Guru -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xl">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Guru</p>
+                        <h3 class="text-2xl font-extrabold text-slate-800" id="stat-total-guru">0</h3>
+                    </div>
+                </div>
+
+                <!-- Hadir -->
+                <div class="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-200 shadow-xs flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xl">
+                        <i class="fa-solid fa-user-check"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-emerald-600">Hadir</p>
+                        <h3 class="text-2xl font-extrabold text-emerald-800" id="stat-hadir">0</h3>
+                    </div>
+                </div>
+
+                <!-- Sakit -->
+                <div class="bg-amber-50/50 p-4 rounded-2xl border border-amber-200 shadow-xs flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xl">
+                        <i class="fa-solid fa-bed"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-amber-600">Sakit</p>
+                        <h3 class="text-2xl font-extrabold text-amber-800" id="stat-sakit">0</h3>
+                    </div>
+                </div>
+
+                <!-- Izin -->
+                <div class="bg-sky-50/50 p-4 rounded-2xl border border-sky-200 shadow-xs flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-xl">
+                        <i class="fa-solid fa-envelope-open-text"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-sky-600">Izin</p>
+                        <h3 class="text-2xl font-extrabold text-sky-800" id="stat-izin">0</h3>
+                    </div>
+                </div>
+
+                <!-- Alpa -->
+                <div class="bg-rose-50/50 p-4 rounded-2xl border border-rose-200 shadow-xs flex items-center gap-4 col-span-2 lg:col-span-1">
+                    <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-xl">
+                        <i class="fa-solid fa-user-xmark"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-rose-600">Alpa / Tanpa Ket</p>
+                        <h3 class="text-2xl font-extrabold text-rose-800" id="stat-alpa">0</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Bottom Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Circular/Percentage Card -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-lg mb-1">Persentase Kehadiran</h3>
+                        <p class="text-xs text-slate-500 mb-6">Tingkat kehadiran guru terdaftar hari ini.</p>
+                        
+                        <div class="flex items-center justify-center py-4">
+                            <div class="relative w-40 h-40 rounded-full bg-slate-100 flex items-center justify-center border-8 border-brand-100 shadow-inner">
+                                <div class="text-center">
+                                    <span id="stat-percentage" class="text-3xl font-extrabold text-slate-800">0%</span>
+                                    <span class="block text-xs text-slate-500 font-semibold uppercase mt-0.5">Kehadiran</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-100 text-xs text-slate-500 flex justify-between items-center">
+                        <span>Belum Terabsen: <strong id="stat-belum-absen" class="text-slate-800">0 Guru</strong></span>
+                        <span id="sync-time-indicator" class="text-slate-400">Sync: -</span>
+                    </div>
+                </div>
+
+                <!-- Live Today Attendance Table -->
+                <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-lg">Status Absensi Hari Ini</h3>
+                            <p class="text-xs text-slate-500">Daftar kehadiran guru yang sudah dicatat hari ini</p>
+                        </div>
+                        <span class="text-xs font-bold px-3 py-1 bg-slate-100 text-slate-700 rounded-full border border-slate-200" id="today-count-badge">0 Data</span>
+                    </div>
+
+                    <div class="overflow-x-auto flex-1 custom-scrollbar">
+                        <table class="w-full text-left text-sm text-slate-600 min-w-[500px]">
+                            <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold border-y border-slate-200">
+                                <tr>
+                                    <th class="px-3 py-2.5">Nama Guru</th>
+                                    <th class="px-3 py-2.5">Mata Pelajaran</th>
+                                    <th class="px-3 py-2.5">Jam Masuk</th>
+                                    <th class="px-3 py-2.5">Status</th>
+                                    <th class="px-3 py-2.5 text-center">Status Sheets</th>
+                                </tr>
+                            </thead>
+                            <tbody id="today-attendance-tbody" class="divide-y divide-slate-100">
+                                <!-- JS Populated -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: INPUT ABSENSI (Kolektif/Per Guru) -->
+        <section id="sec-attendance" class="tab-content hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+                <!-- Form Control Bar -->
+                <div class="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6 pb-6 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">Pencatatan Absensi Harian</h2>
+                        <p class="text-slate-500 text-sm">Pilih tanggal dan tentukan status kehadiran seluruh guru.</p>
+                    </div>
+                    
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5">
+                            <i class="fa-regular fa-calendar text-slate-400 text-sm"></i>
+                            <label for="input-att-date" class="text-xs font-semibold text-slate-500">Tanggal:</label>
+                            <input type="date" id="input-att-date" class="bg-transparent text-sm font-bold text-slate-700 focus:outline-none cursor-pointer">
+                        </div>
+
+                        <button onclick="setAllAttendanceStatus('Hadir')" class="px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold rounded-lg transition" title="Tandai semua guru Hadir">
+                            <i class="fa-solid fa-check-double mr-1"></i> Semua Hadir
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Fast Search Filter for Teacher List -->
+                <div class="mb-4">
+                    <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400"></i>
+                        <input type="text" id="att-search-input" onkeyup="filterAttendanceTable()" placeholder="Cari nama guru atau mata pelajaran..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+                    </div>
+                </div>
+
+                <!-- Teacher Bulk Attendance Table -->
+                <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-sm text-slate-700 min-w-[700px]">
+                        <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3 w-12 text-center">No</th>
+                                <th class="px-4 py-3">Nama Guru / NIP</th>
+                                <th class="px-4 py-3">Jabatan / Mapel</th>
+                                <th class="px-4 py-3 w-56">Status Kehadiran</th>
+                                <th class="px-4 py-3 w-32">Jam Masuk</th>
+                                <th class="px-4 py-3">Keterangan / Catatan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="att-input-tbody" class="divide-y divide-slate-100">
+                            <!-- JS Generated Teacher Rows -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Submit Button Bar -->
+                <div class="mt-6 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="text-xs text-slate-500 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-brand-600 text-base"></i>
+                        <span>Absensi tersimpan ke **Penyimpanan Lokal** & otomatis dikirim ke **Google Sheets**.</span>
+                    </div>
+
+                    <button onclick="saveAndSyncAttendance()" id="btn-save-attendance" class="w-full sm:w-auto px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-brand-200 flex items-center justify-center gap-2 transition active:scale-95">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span>Simpan & Sync ke Google Sheets</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: REKAP & RIWAYAT -->
+        <section id="sec-rekap" class="tab-content hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+                <div class="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">Rekapitulasi Absensi Guru</h2>
+                        <p class="text-slate-500 text-sm">Lihat, filter, dan ekspor riwayat absensi yang tersimpan.</p>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button onclick="exportToCSV()" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-file-excel"></i>
+                            <span>Export CSV / Excel</span>
+                        </button>
+                        <button onclick="clearFilteredLogs()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-trash-can"></i>
+                            <span>Hapus Filtered</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filter Controls -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 mb-6">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Mulai Tanggal:</label>
+                        <input type="date" id="rekap-filter-start" onchange="renderRekapTable()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Sampai Tanggal:</label>
+                        <input type="date" id="rekap-filter-end" onchange="renderRekapTable()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Status Kehadiran:</label>
+                        <select id="rekap-filter-status" onchange="renderRekapTable()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="">-- Semua Status --</option>
+                            <option value="Hadir">Hadir</option>
+                            <option value="Sakit">Sakit</option>
+                            <option value="Izin">Izin</option>
+                            <option value="Alpa">Alpa</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Cari Nama Guru:</label>
+                        <input type="text" id="rekap-filter-search" onkeyup="renderRekapTable()" placeholder="Ketik nama..." class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+
+                <!-- Rekap Data Table -->
+                <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-sm text-slate-600 min-w-[700px]">
+                        <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3">Tanggal</th>
+                                <th class="px-4 py-3">Nama Guru</th>
+                                <th class="px-4 py-3">Mapel / Jabatan</th>
+                                <th class="px-4 py-3">Jam Masuk</th>
+                                <th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3">Keterangan</th>
+                                <th class="px-4 py-3 text-center">Sheets Sync</th>
+                                <th class="px-4 py-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rekap-tbody" class="divide-y divide-slate-100">
+                            <!-- JS Rendered -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: DATA GURU -->
+        <section id="sec-teachers" class="tab-content hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+                <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">Master Data Guru</h2>
+                        <p class="text-slate-500 text-sm">Kelola daftar guru yang aktif mengajar di sekolah.</p>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="openTeacherModal()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-xs flex items-center gap-2 transition active:scale-95">
+                            <i class="fa-solid fa-user-plus"></i>
+                            <span>Tambah Guru Baru</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Teacher List Table -->
+                <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-sm text-slate-600 min-w-[650px]">
+                        <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3 w-12 text-center">No</th>
+                                <th class="px-4 py-3">Nama Lengkap & Gelar</th>
+                                <th class="px-4 py-3">NIP / NUPTK</th>
+                                <th class="px-4 py-3">Mata Pelajaran / Jabatan</th>
+                                <th class="px-4 py-3">No. HP / WhatsApp</th>
+                                <th class="px-4 py-3 text-center w-28">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teacher-list-tbody" class="divide-y divide-slate-100">
+                            <!-- JS Rendered -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: GOOGLE SHEETS SETUP & GUIDE -->
+        <section id="sec-settings" class="tab-content hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+                <div class="border-b border-slate-100 pb-4 mb-6">
+                    <h2 class="text-xl font-bold text-slate-800">Pengaturan Sinkronisasi Google Sheets</h2>
+                    <p class="text-slate-500 text-sm">Hubungkan aplikasi ini ke Google Spreadsheet milik Anda untuk merekam absensi secara langsung.</p>
+                </div>
+
+                <!-- Config Input Box -->
+                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 mb-8">
+                    <label for="sheets-web-url" class="block font-bold text-slate-800 text-sm mb-1">
+                        Google Apps Script Web App URL:
+                    </label>
+                    <p class="text-xs text-slate-500 mb-3">Tempelkan (Paste) URL Web App Google Apps Script yang telah di-deploy di sini.</p>
+
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="url" id="sheets-web-url" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" class="flex-1 bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-xs">
+                        
+                        <button onclick="saveSheetsUrl()" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Simpan URL</span>
+                        </button>
+
+                        <button onclick="testSheetsConnection()" class="px-4 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-sm rounded-xl transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-plug"></i>
+                            <span>Uji Koneksi</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step-by-Step Tutorial Card -->
+                <div class="space-y-4">
+                    <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-brand-600"></i>
+                        <span>Cara Menghubungkan ke Google Spreadsheet (Hanya 2 Menit):</span>
+                    </h3>
+
+                    <ol class="list-decimal list-inside space-y-3 text-sm text-slate-700 leading-relaxed bg-slate-50/50 p-5 rounded-2xl border border-slate-200">
+                        <li>Buka Google Spreadsheet baru di <a href="https://sheets.new" target="_blank" class="text-brand-600 font-bold underline">sheets.new</a>.</li>
+                        <li>Di menu atas Google Sheets, klik <strong>Extensions (Ekstensi)</strong> &rarr; <strong>Apps Script</strong>.</li>
+                        <li>Hapus seluruh kode yang ada di Apps Script, lalu <strong>Paste (Tempel)</strong> kode berikut:</li>
+                    </ol>
+
+                    <!-- Code Snippet Container -->
+                    <div class="relative bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs overflow-x-auto custom-scrollbar">
+                        <button onclick="copyAppsScriptCode()" class="absolute top-3 right-3 px-3 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs rounded-lg transition flex items-center gap-1.5">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>Salin Kode</span>
+                        </button>
+                        <pre id="apps-script-code"><code>function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    var data = JSON.parse(e.postData.contents);
+    
+    // Jika sheet masih kosong, buat Header Kolom
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["Tanggal", "Nama Guru", "NIP", "Jabatan/Mapel", "Jam Masuk", "Status", "Keterangan", "Waktu Sync"]);
+      sheet.getRange(1, 1, 1, 8).setFontWeight("bold").setBackground("#dcfce7");
+    }
+
+    // Mengolah jika data berupa Array (Bulk Input) atau Single Object
+    var records = Array.isArray(data) ? data : [data];
+    var timestamp = new Date().toLocaleString("id-ID");
+
+    records.forEach(function(row) {
+      sheet.appendRow([
+        row.tanggal || "-",
+        row.nama || "-",
+        row.nip || "-",
+        row.mapel || "-",
+        row.jam || "-",
+        row.status || "-",
+        row.keterangan || "-",
+        timestamp
+      ]);
+    });
+
+    return ContentService.createTextOutput(JSON.stringify({ "status": "success", "message": "Data berhasil tersimpan" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (error) {
+    return ContentService.createTextOutput(JSON.stringify({ "status": "error", "message": error.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  return ContentService.createTextOutput("Google Apps Script Web App Absensi Guru Active!");
+}</code></pre>
+                    </div>
+
+                    <ol start="4" class="list-decimal list-inside space-y-3 text-sm text-slate-700 leading-relaxed bg-slate-50/50 p-5 rounded-2xl border border-slate-200">
+                        <li>Klik tombol <strong>Deploy (Terapkan)</strong> di pojok kanan atas &rarr; pilih <strong>New deployment (Penerapan baru)</strong>.</li>
+                        <li>Klik ikon roda gigi (Select type) &rarr; pilih <strong>Web app</strong>.</li>
+                        <li>Isi deskripsi bebas, ubah <strong>Who has access (Siapa yang memiliki akses)</strong> menjadi <strong>"Anyone" (Siapa saja)</strong>. <em>(Sangat penting agar absensi bisa terkirim!)</em></li>
+                        <li>Klik <strong>Deploy</strong>, izinkan akses akun Google Anda, lalu copy <strong>Web App URL</strong> yang dihasilkan dan paste ke kolom input di atas!</li>
+                    </ol>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL: TAMBAH / EDIT GURU -->
+    <div id="modal-teacher" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all">
+            <div class="flex justify-between items-center pb-4 mb-4 border-b border-slate-100">
+                <h3 id="modal-teacher-title" class="font-bold text-slate-800 text-lg">Tambah Guru Baru</h3>
+                <button onclick="closeTeacherModal()" class="text-slate-400 hover:text-slate-600 transition">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <form id="form-teacher" onsubmit="handleSaveTeacher(event)" class="space-y-4">
+                <input type="hidden" id="teacher-id">
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap & Gelar *</label>
+                    <input type="text" id="teacher-nama" required placeholder="Contoh: Budi Santoso, S.Pd." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">NIP / NUPTK</label>
+                    <input type="text" id="teacher-nip" placeholder="Contoh: 198503122010011002" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Mata Pelajaran / Guru Kelas / Jabatan *</label>
+                    <input type="text" id="teacher-mapel" required placeholder="Contoh: Matematika / Wali Kelas 7A" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">No. WhatsApp / HP</label>
+                    <input type="text" id="teacher-hp" placeholder="Contoh: 081234567890" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div class="pt-4 flex justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="closeTeacherModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-xs transition">Simpan Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Default Sample Data Guru
+        const DEFAULT_TEACHERS = [
+            { id: "g-1", nama: "Drs. Ahmad Dahlan, M.Pd.", nip: "196805121994031004", mapel: "Matematika", hp: "081234567891" },
+            { id: "g-2", nama: "Siti Rahmawati, S.Pd.", nip: "198207182006042015", mapel: "Bahasa Indonesia", hp: "081234567892" },
+            { id: "g-3", nama: "Budi Perkasa, S.T.", nip: "197911032008011009", mapel: "Informatika / IPA", hp: "081234567893" },
+            { id: "g-4", nama: "Dewi Lestari, S.Pd.I.", nip: "198801252014022003", mapel: "Pendidikan Agama Islam", hp: "081234567894" },
+            { id: "g-5", nama: "Hendrik Wijaya, S.Or.", nip: "199109102019031007", mapel: "PJOK / Penjaskes", hp: "081234567895" }
+        ];
+
+        // State Variables
+        let teachers = [];
+        let attendanceLogs = [];
+        let sheetsUrl = "";
+
+        // Initialization
+        window.addEventListener('DOMContentLoaded', () => {
+            loadLocalStorageData();
+            initClock();
+            setDefaultDateInput();
+            switchTab('dashboard');
+        });
+
+        // Load Data from LocalStorage
+        function loadLocalStorageData() {
+            const savedTeachers = localStorage.getItem('absensi_guru_teachers');
+            teachers = savedTeachers ? JSON.parse(savedTeachers) : DEFAULT_TEACHERS;
+            if (!savedTeachers) saveTeachersToStorage();
+
+            const savedLogs = localStorage.getItem('absensi_guru_logs');
+            attendanceLogs = savedLogs ? JSON.parse(savedLogs) : [];
+
+            sheetsUrl = localStorage.getItem('absensi_guru_sheets_url') || "";
+            document.getElementById('sheets-web-url').value = sheetsUrl;
+
+            updateSyncBadgeStatus();
+        }
+
+        function saveTeachersToStorage() {
+            localStorage.setItem('absensi_guru_teachers', JSON.stringify(teachers));
+        }
+
+        function saveLogsToStorage() {
+            localStorage.setItem('absensi_guru_logs', JSON.stringify(attendanceLogs));
+        }
+
+        // Live Clock & Date Helper
+        function initClock() {
+            function updateClock() {
+                const now = new Date();
+                const clockElem = document.getElementById('live-clock');
+                const dateElem = document.getElementById('live-date');
+                const dashDateElem = document.getElementById('dash-date-display');
+
+                const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + " WIB";
+                const dateOptions = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' };
+                const dateStr = now.toLocaleDateString('id-ID', dateOptions);
+
+                if (clockElem) clockElem.textContent = timeStr;
+                if (dateElem) dateElem.textContent = dateStr;
+                if (dashDateElem) dashDateElem.textContent = dateStr;
+            }
+            updateClock();
+            setInterval(updateClock, 1000);
+        }
+
+        function setDefaultDateInput() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            const dateInput = document.getElementById('input-att-date');
+            if (dateInput) dateInput.value = todayStr;
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+
+            const targetSec = document.getElementById(`sec-${tabId}`);
+            const targetTab = document.getElementById(`tab-${tabId}`);
+
+            if (targetSec) targetSec.classList.remove('hidden');
+            if (targetTab) targetTab.classList.add('active');
+
+            // Refresh view according to tab
+            if (tabId === 'dashboard') renderDashboard();
+            if (tabId === 'attendance') renderAttendanceInputTable();
+            if (tabId === 'rekap') renderRekapTable();
+            if (tabId === 'teachers') renderTeacherList();
+        }
+
+        function renderDashboard() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            const todayLogs = attendanceLogs.filter(log => log.tanggal === todayStr);
+
+            const totalGuru = teachers.length;
+            const hadirCount = todayLogs.filter(l => l.status === 'Hadir').length;
+            const sakitCount = todayLogs.filter(l => l.status === 'Sakit').length;
+            const izinCount = todayLogs.filter(l => l.status === 'Izin').length;
+            const alpaCount = todayLogs.filter(l => l.status === 'Alpa').length;
+            const belumAbsen = Math.max(0, totalGuru - todayLogs.length);
+
+            document.getElementById('stat-total-guru').textContent = totalGuru;
+            document.getElementById('stat-hadir').textContent = hadirCount;
+            document.getElementById('stat-sakit').textContent = sakitCount;
+            document.getElementById('stat-izin').textContent = izinCount;
+            document.getElementById('stat-alpa').textContent = alpaCount;
+            document.getElementById('stat-belum-absen').textContent = `${belumAbsen} Guru`;
+
+            const percentage = totalGuru > 0 ? Math.round((hadirCount / totalGuru) * 100) : 0;
+            document.getElementById('stat-percentage').textContent = `${percentage}%`;
+
+            document.getElementById('today-count-badge').textContent = `${todayLogs.length} dari ${totalGuru} Dicatat`;
+
+            // Render Today Table in Dashboard
+            const tbody = document.getElementById('today-attendance-tbody');
+            if (todayLogs.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-3 py-8 text-center text-slate-400">
+                            <i class="fa-solid fa-clipboard-list text-3xl mb-2 block"></i>
+                            Belum ada data absensi untuk hari ini. Klik <strong>Input Absensi</strong> untuk mulai mencatat.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = todayLogs.map(log => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-3 py-3 font-semibold text-slate-800">${escapeHtml(log.nama)}</td>
+                    <td class="px-3 py-3 text-slate-500">${escapeHtml(log.mapel || '-')}</td>
+                    <td class="px-3 py-3 text-slate-600 font-mono text-xs">${log.jam || '-'}</td>
+                    <td class="px-3 py-3">${getStatusBadge(log.status)}</td>
+                    <td class="px-3 py-3 text-center">
+                        ${log.synced 
+                            ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full"><i class="fa-solid fa-cloud-check"></i> Ter-sync</span>`
+                            : `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full"><i class="fa-solid fa-cloud-arrow-up"></i> Lokal</span>`
+                        }
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderAttendanceInputTable() {
+            const tbody = document.getElementById('att-input-tbody');
+            const selectedDate = document.getElementById('input-att-date').value;
+
+            if (teachers.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-slate-400">
+                            Belum ada guru terdaftar. Silakan tambahkan data guru di tab <strong>Data Guru</strong> terlebih dahulu.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+            tbody.innerHTML = teachers.map((teacher, index) => {
+                // Check if existing record for selected date
+                const existingLog = attendanceLogs.find(l => l.teacherId === teacher.id && l.tanggal === selectedDate);
+                const currentStatus = existingLog ? existingLog.status : 'Hadir';
+                const currentJam = existingLog ? existingLog.jam : nowTime;
+                const currentKet = existingLog ? existingLog.keterangan : '';
+
+                return `
+                    <tr class="teacher-att-row hover:bg-slate-50/80 transition" data-id="${teacher.id}">
+                        <td class="px-4 py-3 text-center text-slate-400 font-bold">${index + 1}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-bold text-slate-800">${escapeHtml(teacher.nama)}</div>
+                            <div class="text-xs text-slate-400">NIP: ${escapeHtml(teacher.nip || '-')}</div>
+                        </td>
+                        <td class="px-4 py-3 text-slate-600">${escapeHtml(teacher.mapel)}</td>
+                        <td class="px-4 py-3">
+                            <select onchange="handleStatusSelectChange(this)" class="input-status w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="Hadir" ${currentStatus === 'Hadir' ? 'selected' : ''}>🟢 Hadir</option>
+                                <option value="Sakit" ${currentStatus === 'Sakit' ? 'selected' : ''}>🟡 Sakit</option>
+                                <option value="Izin" ${currentStatus === 'Izin' ? 'selected' : ''}>🔵 Izin</option>
+                                <option value="Alpa" ${currentStatus === 'Alpa' ? 'selected' : ''}>🔴 Alpa</option>
+                            </select>
+                        </td>
+                        <td class="px-4 py-3">
+                            <input type="text" value="${currentJam}" class="input-jam w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-mono text-slate-700">
+                        </td>
+                        <td class="px-4 py-3">
+                            <input type="text" value="${escapeHtml(currentKet)}" placeholder="Catatan/Alasan..." class="input-ket w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-slate-700">
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function setAllAttendanceStatus(statusVal) {
+            document.querySelectorAll('.input-status').forEach(select => {
+                select.value = statusVal;
+            });
+            showToast(`Semua guru diatur ke status: ${statusVal}`, 'info');
+        }
+
+        function filterAttendanceTable() {
+            const query = document.getElementById('att-search-input').value.toLowerCase();
+            document.querySelectorAll('.teacher-att-row').forEach(row => {
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(query) ? '' : 'none';
+            });
+        }
+
+        function handleStatusSelectChange(elem) {
+            // Future enhancement if needed
+        }
+
+        async function saveAndSyncAttendance() {
+            const selectedDate = document.getElementById('input-att-date').value;
+            if (!selectedDate) {
+                showToast('Pilih tanggal absensi terlebih dahulu!', 'error');
+                return;
+            }
+
+            const rows = document.querySelectorAll('.teacher-att-row');
+            const newEntries = [];
+
+            rows.forEach(row => {
+                const teacherId = row.getAttribute('data-id');
+                const teacher = teachers.find(t => t.id === teacherId);
+                if (!teacher) return;
+
+                const status = row.querySelector('.input-status').value;
+                const jam = row.querySelector('.input-jam').value;
+                const ket = row.querySelector('.input-ket').value;
+
+                // Remove existing entry for this teacher on this date
+                attendanceLogs = attendanceLogs.filter(l => !(l.teacherId === teacherId && l.tanggal === selectedDate));
+
+                const entry = {
+                    id: 'att-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+                    teacherId: teacher.id,
+                    tanggal: selectedDate,
+                    nama: teacher.nama,
+                    nip: teacher.nip || '-',
+                    mapel: teacher.mapel || '-',
+                    status: status,
+                    jam: jam,
+                    keterangan: ket,
+                    synced: false,
+                    updatedAt: new Date().toISOString()
+                };
+
+                attendanceLogs.push(entry);
+                newEntries.push(entry);
+            });
+
+            saveLogsToStorage();
+            showToast(`Absensi tanggal ${selectedDate} tersimpan di penyimpanan lokal!`, 'success');
+
+            // Trigger Google Sheets Sync
+            if (sheetsUrl.trim() !== '') {
+                showToast('Mengirim data ke Google Sheets...', 'info');
+                await syncLogsToSheets(newEntries);
+            } else {
+                showToast('Google Sheets belum diatur. Data tersimpan di HP/Komputer lokal.', 'warning');
+            }
+
+            switchTab('dashboard');
+        }
+
+        async function syncLogsToSheets(entriesToSync) {
+            if (!sheetsUrl || entriesToSync.length === 0) return;
+
+            try {
+                // Apps Script expects JSON body
+                const response = await fetch(sheetsUrl, {
+                    method: 'POST',
+                    mode: 'no-cors', // Standard CORS bypass for Apps Script Web Apps
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(entriesToSync)
+                });
+
+                // With no-cors, we assume success if fetch doesn't throw
+                entriesToSync.forEach(entry => {
+                    const found = attendanceLogs.find(l => l.id === entry.id);
+                    if (found) found.synced = true;
+                });
+
+                saveLogsToStorage();
+                const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                document.getElementById('sync-time-indicator').textContent = `Terakhir Sync: ${nowTime}`;
+                showToast('Berhasil dikirim & disinkronkan ke Google Sheets!', 'success');
+            } catch (err) {
+                console.error('Sheets Sync Error:', err);
+                showToast('Gagal mengirim ke Google Sheets. Data tetap tersimpan secara lokal.', 'error');
+            }
+        }
+
+        async function syncPendingToSheets() {
+            if (!sheetsUrl) {
+                showToast('Silakan atur URL Google Sheets terlebih dahulu di tab Pengaturan.', 'error');
+                switchTab('settings');
+                return;
+            }
+
+            const unSynced = attendanceLogs.filter(l => !l.synced);
+            if (unSynced.length === 0) {
+                showToast('Semua data absensi sudah tersinkronkan ke Google Sheets!', 'info');
+                return;
+            }
+
+            showToast(`Mengirim ${unSynced.length} data absensi ke Google Sheets...`, 'info');
+            await syncLogsToSheets(unSynced);
+            renderDashboard();
+            renderRekapTable();
+        }
+
+        function renderRekapTable() {
+            const tbody = document.getElementById('rekap-tbody');
+            const startDate = document.getElementById('rekap-filter-start').value;
+            const endDate = document.getElementById('rekap-filter-end').value;
+            const statusFilter = document.getElementById('rekap-filter-status').value;
+            const searchName = document.getElementById('rekap-filter-search').value.toLowerCase();
+
+            let filtered = [...attendanceLogs];
+
+            if (startDate) filtered = filtered.filter(l => l.tanggal >= startDate);
+            if (endDate) filtered = filtered.filter(l => l.tanggal <= endDate);
+            if (statusFilter) filtered = filtered.filter(l => l.status === statusFilter);
+            if (searchName) filtered = filtered.filter(l => l.nama.toLowerCase().includes(searchName));
+
+            // Sort by date descending
+            filtered.sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="px-4 py-8 text-center text-slate-400">
+                            Tidak ditemukan riwayat absensi yang sesuai dengan filter.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(log => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-3 font-mono text-xs font-bold text-slate-700">${log.tanggal}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(log.nama)}</td>
+                    <td class="px-4 py-3 text-slate-500">${escapeHtml(log.mapel)}</td>
+                    <td class="px-4 py-3 font-mono text-xs text-slate-600">${log.jam || '-'}</td>
+                    <td class="px-4 py-3">${getStatusBadge(log.status)}</td>
+                    <td class="px-4 py-3 text-slate-500 text-xs">${escapeHtml(log.keterangan || '-')}</td>
+                    <td class="px-4 py-3 text-center">
+                        ${log.synced 
+                            ? `<span class="text-xs font-bold text-emerald-600"><i class="fa-solid fa-circle-check"></i> Ya</span>`
+                            : `<span class="text-xs font-bold text-amber-500"><i class="fa-solid fa-clock"></i> Belum</span>`
+                        }
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        <button onclick="deleteSingleLog('${log.id}')" class="text-rose-500 hover:text-rose-700 text-xs px-2 py-1 rounded-md hover:bg-rose-50 transition" title="Hapus catatan ini">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function deleteSingleLog(logId) {
+            if (confirm('Apakah Anda yakin ingin menghapus catatan absensi ini?')) {
+                attendanceLogs = attendanceLogs.filter(l => l.id !== logId);
+                saveLogsToStorage();
+                renderRekapTable();
+                showToast('Catatan berhasil dihapus.', 'info');
+            }
+        }
+
+        function clearFilteredLogs() {
+            if (confirm('PERINGATAN: Apakah Anda yakin ingin menghapus semua data absensi yang tampil di filter ini?')) {
+                // Delete filtered items
+                const startDate = document.getElementById('rekap-filter-start').value;
+                const endDate = document.getElementById('rekap-filter-end').value;
+                const statusFilter = document.getElementById('rekap-filter-status').value;
+                const searchName = document.getElementById('rekap-filter-search').value.toLowerCase();
+
+                attendanceLogs = attendanceLogs.filter(l => {
+                    let match = true;
+                    if (startDate && l.tanggal < startDate) match = false;
+                    if (endDate && l.tanggal > endDate) match = false;
+                    if (statusFilter && l.status !== statusFilter) match = false;
+                    if (searchName && !l.nama.toLowerCase().includes(searchName)) match = false;
+                    return !match;
+                });
+
+                saveLogsToStorage();
+                renderRekapTable();
+                showToast('Data terpilih berhasil dibersihkan.', 'success');
+            }
+        }
+
+        function exportToCSV() {
+            if (attendanceLogs.length === 0) {
+                showToast('Tidak ada data absensi untuk diekspor!', 'warning');
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,Tanggal,Nama Guru,NIP,Mapel/Jabatan,Jam Masuk,Status,Keterangan\n";
+            attendanceLogs.forEach(l => {
+                const row = [
+                    `"${l.tanggal}"`,
+                    `"${l.nama}"`,
+                    `"${l.nip || '-'}"`,
+                    `"${l.mapel || '-'}"`,
+                    `"${l.jam || '-'}"`,
+                    `"${l.status}"`,
+                    `"${l.keterangan || '-'}"`
+                ].join(",");
+                csvContent += row + "\n";
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Rekap_Absensi_Guru_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('File CSV berhasil diunduh!', 'success');
+        }
+
+        function renderTeacherList() {
+            const tbody = document.getElementById('teacher-list-tbody');
+            if (teachers.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-slate-400">
+                            Belum ada guru. Klik tombol <strong>Tambah Guru Baru</strong> di atas.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = teachers.map((t, idx) => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-3 text-center text-slate-400 font-bold">${idx + 1}</td>
+                    <td class="px-4 py-3 font-bold text-slate-800">${escapeHtml(t.nama)}</td>
+                    <td class="px-4 py-3 font-mono text-xs text-slate-600">${escapeHtml(t.nip || '-')}</td>
+                    <td class="px-4 py-3 text-slate-600">${escapeHtml(t.mapel)}</td>
+                    <td class="px-4 py-3 text-slate-600 text-xs">${escapeHtml(t.hp || '-')}</td>
+                    <td class="px-4 py-3 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="openTeacherModal('${t.id}')" class="text-brand-600 hover:text-brand-800 p-1.5 rounded-lg hover:bg-brand-50 transition" title="Edit Data">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteTeacher('${t.id}')" class="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 transition" title="Hapus Guru">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openTeacherModal(id = null) {
+            const modal = document.getElementById('modal-teacher');
+            const title = document.getElementById('modal-teacher-title');
+            
+            if (id) {
+                const t = teachers.find(item => item.id === id);
+                if (!t) return;
+                title.textContent = 'Edit Data Guru';
+                document.getElementById('teacher-id').value = t.id;
+                document.getElementById('teacher-nama').value = t.nama;
+                document.getElementById('teacher-nip').value = t.nip || '';
+                document.getElementById('teacher-mapel').value = t.mapel || '';
+                document.getElementById('teacher-hp').value = t.hp || '';
+            } else {
+                title.textContent = 'Tambah Guru Baru';
+                document.getElementById('form-teacher').reset();
+                document.getElementById('teacher-id').value = '';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeTeacherModal() {
+            document.getElementById('modal-teacher').classList.add('hidden');
+        }
+
+        function handleSaveTeacher(e) {
+            e.preventDefault();
+            const id = document.getElementById('teacher-id').value;
+            const nama = document.getElementById('teacher-nama').value.trim();
+            const nip = document.getElementById('teacher-nip').value.trim();
+            const mapel = document.getElementById('teacher-mapel').value.trim();
+            const hp = document.getElementById('teacher-hp').value.trim();
+
+            if (id) {
+                // Edit
+                const idx = teachers.findIndex(t => t.id === id);
+                if (idx !== -1) {
+                    teachers[idx] = { ...teachers[idx], nama, nip, mapel, hp };
+                }
+            } else {
+                // New
+                teachers.push({
+                    id: 'g-' + Date.now(),
+                    nama, nip, mapel, hp
+                });
+            }
+
+            saveTeachersToStorage();
+            closeTeacherModal();
+            renderTeacherList();
+            showToast('Data guru berhasil disimpan!', 'success');
+        }
+
+        function deleteTeacher(id) {
+            if (confirm('Apakah Anda yakin ingin menghapus data guru ini?')) {
+                teachers = teachers.filter(t => t.id !== id);
+                saveTeachersToStorage();
+                renderTeacherList();
+                showToast('Guru berhasil dihapus.', 'info');
+            }
+        }
+
+        function saveSheetsUrl() {
+            const urlInput = document.getElementById('sheets-web-url').value.trim();
+            sheetsUrl = urlInput;
+            localStorage.setItem('absensi_guru_sheets_url', sheetsUrl);
+            updateSyncBadgeStatus();
+            showToast('URL Google Sheets Web App berhasil disimpan!', 'success');
+        }
+
+        async function testSheetsConnection() {
+            if (!sheetsUrl) {
+                showToast('Masukkan URL Web App terlebih dahulu!', 'warning');
+                return;
+            }
+
+            showToast('Menguji koneksi ke Google Sheets...', 'info');
+            try {
+                // Sending dummy test POST
+                await fetch(sheetsUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify([{
+                        tanggal: new Date().toISOString().split('T')[0],
+                        nama: "TES KONEKSI SISTEM",
+                        nip: "-",
+                        mapel: "Sistem Test",
+                        jam: "00:00",
+                        status: "Hadir",
+                        keterangan: "Tes Koneksi Awal"
+                    }])
+                });
+
+                showToast('Uji koneksi terikirim! Periksa baris baru di Google Sheets Anda.', 'success');
+            } catch (err) {
+                showToast('Gagal terhubung ke URL Google Sheets.', 'error');
+            }
+        }
+
+        function updateSyncBadgeStatus() {
+            const badge = document.getElementById('sync-status-badge');
+            const dot = document.getElementById('sync-status-dot');
+            const text = document.getElementById('sync-status-text');
+
+            if (sheetsUrl && sheetsUrl.trim().startsWith('http')) {
+                badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer";
+                dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+                text.textContent = "Sheets: Terhubung";
+            } else {
+                badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition cursor-pointer";
+                dot.className = "w-2 h-2 rounded-full bg-amber-500 animate-pulse";
+                text.textContent = "Sheets: Belum Terhubung";
+            }
+        }
+
+        function copyAppsScriptCode() {
+            const codeText = document.getElementById('apps-script-code').innerText;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = codeText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Kode Apps Script telah disalin ke clipboard!', 'success');
+        }
+
+        function getStatusBadge(status) {
+            switch(status) {
+                case 'Hadir':
+                    return `<span class="px-2.5 py-1 text-xs font-bold bg-emerald-100 text-emerald-800 rounded-lg inline-flex items-center gap-1"><i class="fa-solid fa-circle text-[8px]"></i> Hadir</span>`;
+                case 'Sakit':
+                    return `<span class="px-2.5 py-1 text-xs font-bold bg-amber-100 text-amber-800 rounded-lg inline-flex items-center gap-1"><i class="fa-solid fa-circle text-[8px]"></i> Sakit</span>`;
+                case 'Izin':
+                    return `<span class="px-2.5 py-1 text-xs font-bold bg-sky-100 text-sky-800 rounded-lg inline-flex items-center gap-1"><i class="fa-solid fa-circle text-[8px]"></i> Izin</span>`;
+                case 'Alpa':
+                    return `<span class="px-2.5 py-1 text-xs font-bold bg-rose-100 text-rose-800 rounded-lg inline-flex items-center gap-1"><i class="fa-solid fa-circle text-[8px]"></i> Alpa</span>`;
+                default:
+                    return `<span class="px-2.5 py-1 text-xs font-bold bg-slate-100 text-slate-700 rounded-lg">${status}</span>`;
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            let icon = 'fa-circle-info';
+            let bgClass = 'bg-slate-900 text-white';
+
+            if (type === 'success') {
+                icon = 'fa-circle-check';
+                bgClass = 'bg-emerald-800 text-white border border-emerald-600';
+            } else if (type === 'error') {
+                icon = 'fa-circle-xmark';
+                bgClass = 'bg-rose-800 text-white border border-rose-600';
+            } else if (type === 'warning') {
+                icon = 'fa-triangle-exclamation';
+                bgClass = 'bg-amber-800 text-white border border-amber-600';
+            }
+
+            toast.className = `pointer-events-auto flex items-center gap-3 p-3.5 rounded-xl shadow-xl text-xs font-semibold ${bgClass} transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icon} text-base"></i> <span class="flex-1">${message}</span>`;
+
+            container.appendChild(toast);
+
+            // Animate In
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            // Animate Out & Remove
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
